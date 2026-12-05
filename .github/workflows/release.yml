@@ -1,0 +1,22 @@
+name: Publish Windows demo
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify the package and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          archive=Tower100-Demo-Windows-x64.zip
+          unzip -t "$archive"
+          test "$(unzip -Z1 "$archive" | wc -l)" -eq 2
+          unzip -Z1 "$archive" | grep -Fx Tower100.exe
+          gh release create "$TAG" "$archive" --verify-tag --latest --title "Tower 100 · Демо ${TAG#v}" --notes "Windows x64. Скачай Tower100-Demo-Windows-x64.zip, распакуй и запусти Tower100.exe. Управление находится внутри архива."
