@@ -1,7 +1,9 @@
 name: Publish Windows demo
 on:
   push:
-    tags: ['v*']
+    branches: [main]
+    paths: ['release.version']
+  workflow_dispatch:
 permissions:
   contents: write
 jobs:
@@ -9,14 +11,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Verify the package and publish
+      - name: Verify the tagged package and publish
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
+          tag=$(tr -d '\r\n' < release.version)
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          git fetch --depth=1 origin "refs/tags/$tag:refs/tags/$tag"
           archive=Tower100-Demo-Windows-x64.zip
+          git show "$tag:$archive" > "$archive"
           unzip -t "$archive"
           test "$(unzip -Z1 "$archive" | wc -l)" -eq 2
           unzip -Z1 "$archive" | grep -Fx Tower100.exe
-          gh release create "$TAG" "$archive" --verify-tag --latest --title "Tower 100 · Демо ${TAG#v}" --notes "Windows x64. Скачай Tower100-Demo-Windows-x64.zip, распакуй и запусти Tower100.exe. Управление находится внутри архива."
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "$archive" --clobber
+            gh release edit "$tag" --latest --draft=false
+          else
+            gh release create "$tag" "$archive" --verify-tag --latest --title "Tower 100 · Демо ${tag#v}" --notes "Windows x64. Скачай Tower100-Demo-Windows-x64.zip, распакуй и запусти Tower100.exe. Управление находится внутри архива."
+          fi
